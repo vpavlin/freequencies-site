@@ -27,7 +27,10 @@ python3 - /tmp/freq-catalog.json basecamp/index.json <<'PY'
 import json, sys
 src, dst = sys.argv[1:]
 CHAIN = ["freequencies_ui", "scala", "scala_ui", "kith", "kith_ui", "whisperbox_core",
-         "loam_core", "loam_ui", "delivery_module", "ble_mesh", "keycard", "keycard-ui", "storage_module"]
+         "loam_core", "loam_ui"]
+# Basecamp 0.4 brings these itself (bundled, or from the official Logos repo).
+# Listing our old builds here made Basecamp install them instead.
+EXTERNAL = {"delivery_module", "storage_module"}
 cat = json.load(open(src))
 pkgs = {p["name"]: p for p in cat["packages"]}
 out = []
@@ -40,7 +43,7 @@ for name in CHAIN:
 names = {p["name"] for p in out}
 for p in out:                                  # every dependency must be in this repo too
     for dep in p["versions"][0]["manifest"].get("dependencies") or []:
-        if dep not in names:
+        if dep not in names and dep not in EXTERNAL:
             sys.exit(f"{p['name']} depends on {dep}, which is not in this repo's chain")
 idx = {k: v for k, v in cat.items() if k != "packages"}
 idx["repositoryName"] = "freequencies"
@@ -48,6 +51,30 @@ idx["packages"] = out
 json.dump(idx, open(dst, "w"), indent=2)
 for p in out:
     print(f"  basecamp: {p['name']} {p['versions'][0]['manifest']['version']}")
+PY
+
+# Icons: an index names them relative to itself (basecamp/<sha256>.png); copy
+# them from the catalog's "index" release, check the hash, drop unused ones.
+python3 - basecamp/index.json <<'PY'
+import hashlib, json, os, sys, urllib.request
+base = "https://github.com/vpavlin/logos-basecamp-modules/releases/download/index/"
+want = set()
+for p in json.load(open(sys.argv[1]))["packages"]:
+    ic = p["versions"][0].get("icon")
+    if not ic:
+        continue
+    want.add(ic["path"])
+    dst = os.path.join("basecamp", ic["path"])
+    if os.path.exists(dst) and hashlib.sha256(open(dst, "rb").read()).hexdigest() == ic["sha256"]:
+        continue
+    data = urllib.request.urlopen(base + ic["path"], timeout=60).read()
+    if hashlib.sha256(data).hexdigest() != ic["sha256"]:
+        sys.exit(f"icon {ic['path']}: sha256 mismatch")
+    open(dst, "wb").write(data)
+for f in os.listdir("basecamp"):
+    if f.endswith(".png") and f not in want:
+        os.remove(os.path.join("basecamp", f))
+print(f"  basecamp: {len(want)} icons")
 PY
 
 # ── F-Droid: newest $KEEP APKs of each app, signed index, APKs not committed ─
