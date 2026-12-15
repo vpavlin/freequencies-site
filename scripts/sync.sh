@@ -22,11 +22,13 @@ KEEP="${KEEP:-2}"
 CATALOG_URL="https://github.com/vpavlin/logos-basecamp-modules/releases/download/index/index.json"
 
 # ── Basecamp: the Scala chain, newest version of each, urls unchanged ──────
-curl -fsSL "$CATALOG_URL" -o /tmp/freq-catalog.json
+# The API copy, not the CDN one (the CDN serves the old index for minutes after an upload).
+gh release download index -p index.json --repo vpavlin/logos-basecamp-modules -O /tmp/freq-catalog.json --clobber 2>/dev/null \
+  || curl -fsSL "$CATALOG_URL" -o /tmp/freq-catalog.json
 python3 - /tmp/freq-catalog.json basecamp/index.json <<'PY'
 import json, sys
 src, dst = sys.argv[1:]
-CHAIN = ["freequencies_ui", "scala", "scala_ui", "kith", "kith_ui", "whisperbox_core",
+CHAIN = ["freequencies_ui", "freequencies_core", "scala", "scala_ui", "kith", "kith_ui", "whisperbox_core",
          "loam_core", "loam_ui"]
 # Basecamp 0.4 brings these itself (bundled, or from the official Logos repo).
 # Listing our old builds here made Basecamp install them instead.
